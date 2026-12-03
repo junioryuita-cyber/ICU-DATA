@@ -162,11 +162,11 @@ export const EMERGENCY_CART_CATALOG: CartItemDef[] = [
   { id: 'cart_box_2', name: 'Emergency Box 2', targetCount: 1, unit: 'กล่อง', shelf: 'shelf_1', shelfName: 'ชั้นที่ 1' },
 
   // ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT
-  { id: 'cart_gloves_6', name: 'ถุงมือ no.6', targetCount: 1, unit: 'คู่', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
-  { id: 'cart_gloves_6_5', name: 'ถุงมือ no.6.5', targetCount: 1, unit: 'คู่', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
-  { id: 'cart_gloves_7', name: 'ถุงมือ no.7', targetCount: 3, unit: 'คู่', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
-  { id: 'cart_gloves_7_5', name: 'ถุงมือ no.7.5', targetCount: 3, unit: 'คู่', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
-  { id: 'cart_gloves_8', name: 'ถุงมือ no.8', targetCount: 3, unit: 'คู่', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
+  { id: 'cart_gloves_6', name: 'ถุงมือ no.6', targetCount: 1, unit: 'คู่/กล่อง', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
+  { id: 'cart_gloves_6_5', name: 'ถุงมือ no.6.5', targetCount: 1, unit: 'คู่/กล่อง', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
+  { id: 'cart_gloves_7', name: 'ถุงมือ no.7', targetCount: 3, unit: 'คู่/กล่อง', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
+  { id: 'cart_gloves_7_5', name: 'ถุงมือ no.7.5', targetCount: 3, unit: 'คู่/กล่อง', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
+  { id: 'cart_gloves_8', name: 'ถุงมือ no.8', targetCount: 3, unit: 'คู่/กล่อง', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
   { id: 'cart_stylet', name: 'Stylet', targetCount: 5, unit: 'อัน', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
   { id: 'cart_sterile_gel', name: 'Sterile gel', targetCount: 5, unit: 'ซอง', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
   { id: 'cart_tongue_depressor', name: 'ไม้กดลิ้น', targetCount: 2, unit: 'อัน', shelf: 'shelf_2', shelfName: 'ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT' },
@@ -196,18 +196,18 @@ export const EMERGENCY_CART_CATALOG: CartItemDef[] = [
   { id: 'cart_magill', name: 'Magill Forceps', targetCount: 1, unit: 'อัน', shelf: 'shelf_4', shelfName: 'ชั้นที่ 4 อุปกรณ์ใส่ ETT' },
   { id: 'cart_opa', name: 'oropharyngeal airway', targetCount: 10, unit: 'อัน', shelf: 'shelf_4', shelfName: 'ชั้นที่ 4 อุปกรณ์ใส่ ETT' },
 
-  // ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำและอุปกรณ์ช่วยหายใจ
-  { id: 'cart_mask_large', name: 'Face mask ใหญ่', targetCount: 2, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำ' },
-  { id: 'cart_mask_small', name: 'Face mask เล็ก', targetCount: 2, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำ' },
-  { id: 'cart_o2_mask', name: 'O2 Mask', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำ' },
-  { id: 'cart_o2_mask_bag', name: 'O2 Mask with bag', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำ' },
-  { id: 'cart_ambu_bag', name: 'Ambu bag', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำ' },
-  { id: 'cart_o2_tubing', name: 'สาย O2', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำ' },
-  { id: 'cart_mdi_conn', name: 'ข้อต่อพ่นยา MDI', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำ' },
-  { id: 'cart_nb_ett_conn', name: 'ข้อต่อพ่นยา NB via ETT', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำ' },
-  { id: 'cart_mask_neb', name: 'Mask พ่นยา', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำ' },
-  { id: 'cart_acetar', name: 'Acetar 1000 ml', targetCount: 1, unit: 'ขวด', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำ' },
-  { id: 'cart_nacl_1000', name: '0.9%NaCl 1000 ml', targetCount: 1, unit: 'ขวด', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT / สารน้ำ' },
+  // ชั้นที่ 5 อุปกรณ์ใส่ ETT
+  { id: 'cart_mask_large', name: 'Face mask ใหญ่', targetCount: 2, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT' },
+  { id: 'cart_mask_small', name: 'Face mask เล็ก', targetCount: 2, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT' },
+  { id: 'cart_o2_mask', name: 'O2 Mask', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT' },
+  { id: 'cart_o2_mask_bag', name: 'O2 Mask with bag', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT' },
+  { id: 'cart_ambu_bag', name: 'Ambu bag', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT' },
+  { id: 'cart_o2_tubing', name: 'สาย O2', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT' },
+  { id: 'cart_mdi_conn', name: 'ข้อต่อพ่นยา MDI', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT' },
+  { id: 'cart_nb_ett_conn', name: 'ข้อต่อพ่นยา NB via ETT', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT' },
+  { id: 'cart_mask_neb', name: 'Mask พ่นยา', targetCount: 1, unit: 'อัน', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT' },
+  { id: 'cart_acetar', name: 'Acetar 1000 ml', targetCount: 1, unit: 'ขวด', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT' },
+  { id: 'cart_nacl_1000', name: '0.9%NaCl 1000 ml', targetCount: 1, unit: 'ขวด', shelf: 'shelf_5', shelfName: 'ชั้นที่ 5 อุปกรณ์ใส่ ETT' },
 ];
 
 export interface SupplyExpiryItemRecord extends MedicationItemRecord {
@@ -254,8 +254,8 @@ export const EMERGENCY_BOX_CATALOG: BoxItemDef[] = [
   { id: 'box_medicut_18', name: 'Medicut no.18', targetCount: 10, unit: 'อัน', category: 'เข็มเปิดเส้น IV' },
   { id: 'box_medicut_20', name: 'Medicut no.20', targetCount: 5, unit: 'อัน', category: 'เข็มเปิดเส้น IV' },
   { id: 'box_medicut_22', name: 'Medicut no.22', targetCount: 5, unit: 'อัน', category: 'เข็มเปิดเส้น IV' },
-  { id: 'box_medicut_24', name: 'Medicut no.24', targetCount: 2, unit: 'อัน', category: 'เข็มเปิดเส้น IV' },
-  { id: 'box_tourniquet', name: 'Tunique (สายรัดแขน)', targetCount: 2, unit: 'อัน', category: 'อุปกรณ์เปิดเส้น' },
+  { id: 'box_medicut_24', name: 'Medicut no.224', targetCount: 2, unit: 'อัน', category: 'เข็มเปิดเส้น IV' },
+  { id: 'box_tourniquet', name: 'Tunique', targetCount: 2, unit: 'อัน', category: 'อุปกรณ์เปิดเส้น' },
   { id: 'box_syringe_10', name: 'Syringe 10 ml', targetCount: 5, unit: 'อัน', category: 'กระบอกฉีดยา' },
   { id: 'box_syringe_5', name: 'Syringe 5 ml', targetCount: 3, unit: 'อัน', category: 'กระบอกฉีดยา' },
   { id: 'box_syringe_3', name: 'Syringe 3 ml', targetCount: 1, unit: 'อัน', category: 'กระบอกฉีดยา' },
@@ -278,22 +278,25 @@ export const EMERGENCY_BOX_CATALOG: BoxItemDef[] = [
   { id: 'box_tegaderm_iv', name: 'Tegaderm Film IV', targetCount: 5, unit: 'อัน', category: 'ฟิล์มใสปิดแผล' },
 ];
 
+export interface EmergencyBoxShiftCheck {
+  recorderName: string;
+  recorderRole?: string;
+  checkedAt?: string;
+  items?: Record<string, MedicationItemRecord>;
+  alcohol70?: MedicationItemRecord;
+  adrenaline?: MedicationItemRecord;
+  cottonBall?: SupplyExpiryItemRecord;
+  overallNotes?: string;
+  isComplete: boolean;
+}
+
 export interface DailyEmergencyBoxRecord {
   day: number;
   month: number;
   yearCE: number;
   yearThai: number;
-  nightShift?: {
-    recorderName: string;
-    recorderRole?: string;
-    checkedAt?: string;
-    items?: Record<string, MedicationItemRecord>;
-    alcohol70?: MedicationItemRecord;
-    adrenaline?: MedicationItemRecord;
-    cottonBall?: SupplyExpiryItemRecord;
-    overallNotes?: string;
-    isComplete: boolean;
-  };
+  nightShift?: EmergencyBoxShiftCheck;
+  morningShift?: EmergencyBoxShiftCheck;
   updatedAt?: string;
 }
 

@@ -79,15 +79,17 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Form states for the 45 cart items
+  const isMorningShift = activeShift === 'morning';
+
+  // Form states for the 45 cart items (start empty for real stock entry)
   const [itemsState, setItemsState] = useState<
     Record<string, { count: number | ''; notes: string; expiryDate: string }>
   >(() => {
     const initial: Record<string, { count: number | ''; notes: string; expiryDate: string }> = {};
     EMERGENCY_CART_CATALOG.forEach((item) => {
       initial[item.id] = {
-        count: item.targetCount,
-        notes: 'พร้อมใช้',
+        count: '',
+        notes: '',
         expiryDate: '',
       };
     });
@@ -105,7 +107,7 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
     { id: 'shelf_2', label: 'ชั้นที่ 2 ETT (9)' },
     { id: 'shelf_3', label: 'ชั้นที่ 3 ฉีดยา/IV (12)' },
     { id: 'shelf_4', label: 'ชั้นที่ 4 ใส่ ETT (8)' },
-    { id: 'shelf_5', label: 'ชั้นที่ 5 ช่วยหายใจ/สารน้ำ (11)' },
+    { id: 'shelf_5', label: 'ชั้นที่ 5 ใส่ ETT (11)' },
   ];
 
   // Filtered list
@@ -130,41 +132,30 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
         const saved = shiftData.items?.[item.id];
         if (saved) {
           nextState[item.id] = {
-            count: saved.remainingCount !== null ? saved.remainingCount : '',
+            count: saved.remainingCount !== null && saved.remainingCount !== undefined ? saved.remainingCount : '',
             notes: saved.notes || '',
             expiryDate: saved.expiryDate || '',
           };
         } else {
-          // Backward compatibility check for 3 legacy mock items
-          if (item.id === 'cart_alcohol_pad' && shiftData.alcohol70) {
-            nextState[item.id] = {
-              count: shiftData.alcohol70.remainingCount ?? item.targetCount,
-              notes: shiftData.alcohol70.notes || '',
-              expiryDate: '',
-            };
-          } else if (item.id === 'cart_needle_18' && shiftData.adrenaline) {
-            nextState[item.id] = { count: item.targetCount, notes: '', expiryDate: '' };
-          } else {
-            nextState[item.id] = { count: item.targetCount, notes: 'พร้อมใช้', expiryDate: '' };
-          }
+          nextState[item.id] = { count: '', notes: '', expiryDate: '' };
         }
       });
       setItemsState(nextState);
       setRecorderName(shiftData.recorderName || currentStaff.name || '');
       setOverallNotes(shiftData.overallNotes || '');
     } else {
-      // Default to 100% standard stock
+      // Empty defaults for real stock entry
       const defaultState: Record<string, { count: number | ''; notes: string; expiryDate: string }> = {};
       EMERGENCY_CART_CATALOG.forEach((item) => {
         defaultState[item.id] = {
-          count: item.targetCount,
-          notes: 'พร้อมใช้ ครบตามเกณฑ์',
+          count: '',
+          notes: '',
           expiryDate: '',
         };
       });
       setItemsState(defaultState);
       setRecorderName(currentStaff.name || '');
-      setOverallNotes('ตรวจเช็ครถฉุกเฉินและอุปกรณ์ช่วยชีวิตครบถ้วนตามเกณฑ์ ICU');
+      setOverallNotes('');
     }
     setSaveSuccess(false);
   }, [selectedDay, activeShift, selectedMonth, selectedYearCE, records, currentStaff.name]);
@@ -255,7 +246,8 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
             ? 'low'
             : 'empty';
 
-        const expAlert = itemVal?.expiryDate ? checkExpiryAlert(itemVal.expiryDate).status : 'normal';
+        const expiryDate = isMorningShift ? itemVal?.expiryDate || '' : '';
+        const expAlert = expiryDate ? checkExpiryAlert(expiryDate).status : 'normal';
 
         itemsMap[item.id] = {
           remainingCount: val,
@@ -263,7 +255,7 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
           unit: item.unit,
           notes: itemVal?.notes?.trim() || '',
           status,
-          expiryDate: itemVal?.expiryDate || '',
+          expiryDate,
           expiryAlert: expAlert,
         };
       });
@@ -273,17 +265,6 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
         recorderRole: currentStaff.role || 'พยาบาลวิชาชีพ',
         checkedAt: new Date().toISOString(),
         items: itemsMap,
-        alcohol70: itemsMap['cart_alcohol_pad'] || { remainingCount: 10, targetCount: 10, unit: 'แผ่น', notes: 'ครบ', status: 'complete' },
-        adrenaline: { remainingCount: 5, targetCount: 5, unit: 'amp', notes: 'ครบ', status: 'complete' },
-        cottonBall: {
-          remainingCount: 2,
-          targetCount: 2,
-          unit: 'ห่อ',
-          notes: 'ปกติ',
-          status: 'complete',
-          expiryDate: itemsMap['cart_sterile_gel']?.expiryDate || '',
-          expiryAlert: itemsMap['cart_sterile_gel']?.expiryAlert || 'normal',
-        },
         overallNotes: overallNotes.trim(),
         isComplete: true,
       };
@@ -366,7 +347,7 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
             รถ Emergency ประจำเดือน — {monthObj.name} พ.ศ. {thaiYear}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            ตรวจเช็คอุปกรณ์ 45 รายการ แยก 5 ชั้น (ชั้นบนสุด, ชั้น 1, ชั้น 2 ETT, ชั้น 3 ฉีดยา/IV, ชั้น 4 ใส่ ETT, ชั้น 5 ช่วยหายใจ) พร้อมแจ้งเตือนวันหมดอายุล่วงหน้า 3 เดือน
+            ตรวจเช็คอุปกรณ์ 45 รายการ แยกตามชั้น (ชั้นบนสุด, ชั้น 1, ชั้น 2 ETT, ชั้น 3 ฉีดยา/IV, ชั้น 4 ใส่ ETT, ชั้น 5 ใส่ ETT) พร้อมแจ้งเตือนวันหมดอายุล่วงหน้า 3 เดือน (แสดงเฉพาะเวรเช้า)
           </p>
         </div>
 
@@ -535,10 +516,15 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
               <span className="text-rose-700 font-semibold bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
                 หมด: {formStats.empty}
               </span>
-              {formStats.expiringWarning > 0 && (
+              {isMorningShift && formStats.expiringWarning > 0 && (
                 <span className="text-amber-800 font-semibold bg-amber-100 px-2 py-0.5 rounded-md border border-amber-300 flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3 text-amber-600" />
                   <span>ใกล้หมดอายุใน 3 เดือน ({formStats.expiringWarning})</span>
+                </span>
+              )}
+              {!isMorningShift && (
+                <span className="text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                  ช่องแจ้งเตือนวันหมดอายุ (3 เดือน) แสดงเฉพาะเวรเช้า
                 </span>
               )}
             </div>
@@ -561,12 +547,12 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
               <User className="w-3.5 h-3.5 text-rose-600" />
-              <span>ชื่อ-นามสกุล พยาบาลผู้ตรวจ ({ICU_SHIFTS[activeShift].nameThai}) *</span>
+              <span>ลงชื่อผู้บันทึกข้อมูล ({ICU_SHIFTS[activeShift].nameThai}) *</span>
             </label>
             <input
               type="text"
               required
-              placeholder="เช่น พว. วรรณภา มั่นคง"
+              placeholder="ระบุชื่อ-นามสกุล พยาบาลผู้ตรวจเวร"
               value={recorderName}
               onChange={(e) => setRecorderName(e.target.value)}
               className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 font-medium text-slate-800"
@@ -633,7 +619,9 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
                   <th className="py-2.5 px-3 w-24 text-center">เกณฑ์มาตรฐาน</th>
                   <th className="py-2.5 px-3 w-44 text-center">คงเหลือจริง</th>
                   <th className="py-2.5 px-3 w-24 text-center">สถานะ</th>
-                  <th className="py-2.5 px-3 w-40">วันหมดอายุ (เตือน 3 ด.)</th>
+                  {isMorningShift && (
+                    <th className="py-2.5 px-3 w-40">วันหมดอายุ (เตือน 3 ด.)</th>
+                  )}
                   <th className="py-2.5 px-3 min-w-[150px]">หมายเหตุ</th>
                 </tr>
               </thead>
@@ -646,7 +634,7 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
                   const isLow = hasCount && countVal > 0 && countVal < item.targetCount;
                   const isEmpty = hasCount && countVal === 0;
 
-                  const expAlert = state?.expiryDate ? checkExpiryAlert(state.expiryDate) : null;
+                  const expAlert = isMorningShift && state?.expiryDate ? checkExpiryAlert(state.expiryDate) : null;
                   const isWarning = expAlert?.status === 'warning_3months';
                   const isExpired = expAlert?.status === 'expired';
 
@@ -745,31 +733,33 @@ export const EmergencyCartCheck: React.FC<EmergencyCartCheckProps> = ({
                         {!hasCount && <span className="text-slate-400">-</span>}
                       </td>
 
-                      <td className="py-2.5 px-3">
-                        <input
-                          type="date"
-                          value={state?.expiryDate || ''}
-                          onChange={(e) => handleExpiryDateChange(item.id, e.target.value)}
-                          className={`w-full px-2 py-1 text-xs border rounded-lg focus:outline-none focus:ring-1 focus:ring-rose-500 ${
-                            isExpired
-                              ? 'border-rose-400 bg-rose-50 text-rose-900 font-bold'
-                              : isWarning
-                              ? 'border-amber-400 bg-amber-50 text-amber-900 font-bold'
-                              : 'border-slate-200 bg-white text-slate-700'
-                          }`}
-                        />
-                        {isWarning && (
-                          <div className="text-[10px] text-amber-700 font-semibold mt-0.5 flex items-center gap-1">
-                            <AlertTriangle className="w-3 h-3" />
-                            <span>เหลือ {expAlert.daysRemaining} วัน (&le; 3 ด.)</span>
-                          </div>
-                        )}
-                        {isExpired && (
-                          <div className="text-[10px] text-rose-700 font-bold mt-0.5">
-                            หมดอายุแล้ว!
-                          </div>
-                        )}
-                      </td>
+                      {isMorningShift && (
+                        <td className="py-2.5 px-3">
+                          <input
+                            type="date"
+                            value={state?.expiryDate || ''}
+                            onChange={(e) => handleExpiryDateChange(item.id, e.target.value)}
+                            className={`w-full px-2 py-1 text-xs border rounded-lg focus:outline-none focus:ring-1 focus:ring-rose-500 ${
+                              isExpired
+                                ? 'border-rose-400 bg-rose-50 text-rose-900 font-bold'
+                                : isWarning
+                                ? 'border-amber-400 bg-amber-50 text-amber-900 font-bold'
+                                : 'border-slate-200 bg-white text-slate-700'
+                            }`}
+                          />
+                          {isWarning && (
+                            <div className="text-[10px] text-amber-700 font-semibold mt-0.5 flex items-center gap-1">
+                              <AlertTriangle className="w-3 h-3" />
+                              <span>เหลือ {expAlert.daysRemaining} วัน (&le; 3 ด.)</span>
+                            </div>
+                          )}
+                          {isExpired && (
+                            <div className="text-[10px] text-rose-700 font-bold mt-0.5">
+                              หมดอายุแล้ว!
+                            </div>
+                          )}
+                        </td>
+                      )}
 
                       <td className="py-2.5 px-3">
                         <input

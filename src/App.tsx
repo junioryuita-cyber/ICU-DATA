@@ -243,70 +243,69 @@ export default function App() {
       }
     });
 
-    // 2. From Cart (45 items across 3 shifts)
+    // 2. From Cart (45 items — ช่องแจ้งเตือนวันหมดอายุแสดงเฉพาะเวรเช้า)
     (Object.values(cartRecords) as DailyEmergencyCartRecord[]).forEach((rec) => {
-      (['morning', 'afternoon', 'night'] as ShiftType[]).forEach((sh) => {
-        const shiftData = rec.shifts?.[sh];
-        if (shiftData?.items) {
-          Object.entries(shiftData.items).forEach(([itemId, item]) => {
-            if (item?.expiryDate) {
-              const res = checkExpiryAlert(item.expiryDate);
-              if (res.status === 'warning_3months' || res.status === 'expired') {
-                const def = EMERGENCY_CART_CATALOG.find((c) => c.id === itemId);
-                alerts.push({
-                  id: `cart_${rec.day}_${sh}_${itemId}`,
-                  source: 'cart',
-                  day: rec.day,
-                  month: selectedMonth,
-                  yearThai: thaiYear,
-                  shift: sh,
-                  itemName: def?.name || itemId,
-                  categoryOrShelf: def?.shelfName || 'รถ Emergency',
-                  expiryDate: item.expiryDate,
-                  daysRemaining: res.daysRemaining,
-                  status: res.status,
-                });
-              }
+      const morningCart = rec.shifts?.morning;
+      if (morningCart?.items) {
+        Object.entries(morningCart.items).forEach(([itemId, item]) => {
+          if (item?.expiryDate) {
+            const res = checkExpiryAlert(item.expiryDate);
+            if (res.status === 'warning_3months' || res.status === 'expired') {
+              const def = EMERGENCY_CART_CATALOG.find((c) => c.id === itemId);
+              alerts.push({
+                id: `cart_${rec.day}_morning_${itemId}`,
+                source: 'cart',
+                day: rec.day,
+                month: selectedMonth,
+                yearThai: thaiYear,
+                shift: 'morning',
+                itemName: def?.name || itemId,
+                categoryOrShelf: def?.shelfName || 'รถ Emergency',
+                expiryDate: item.expiryDate,
+                daysRemaining: res.daysRemaining,
+                status: res.status,
+              });
             }
+          }
+        });
+      } else if (morningCart?.cottonBall?.expiryDate) {
+        const res = checkExpiryAlert(morningCart.cottonBall.expiryDate);
+        if (res.status === 'warning_3months' || res.status === 'expired') {
+          alerts.push({
+            id: `cart_${rec.day}_morning_legacy`,
+            source: 'cart',
+            day: rec.day,
+            month: selectedMonth,
+            yearThai: thaiYear,
+            shift: 'morning',
+            itemName: 'สำลี 5 ก้อน',
+            categoryOrShelf: 'รถ Emergency',
+            expiryDate: morningCart.cottonBall.expiryDate,
+            daysRemaining: res.daysRemaining,
+            status: res.status,
           });
         }
-        if (shiftData?.cottonBall?.expiryDate && !shiftData?.items) {
-          const res = checkExpiryAlert(shiftData.cottonBall.expiryDate);
-          if (res.status === 'warning_3months' || res.status === 'expired') {
-            alerts.push({
-              id: `cart_${rec.day}_${sh}_legacy`,
-              source: 'cart',
-              day: rec.day,
-              month: selectedMonth,
-              yearThai: thaiYear,
-              shift: sh,
-              itemName: 'สำลี 5 ก้อน',
-              categoryOrShelf: 'รถ Emergency',
-              expiryDate: shiftData.cottonBall.expiryDate,
-              daysRemaining: res.daysRemaining,
-              status: res.status,
-            });
-          }
-        }
-      });
+      }
     });
 
-    // 3. From Box (26 items in night shift)
+    // 3. From Box (26 items — ช่องแจ้งเตือนวันหมดอายุแสดงเฉพาะเวรเช้า, รองรับข้อมูลเดิมในเวรดึกหากยังไม่มีเวรเช้า)
     (Object.values(boxRecords) as DailyEmergencyBoxRecord[]).forEach((rec) => {
-      const nightData = rec.nightShift;
-      if (nightData?.items) {
-        Object.entries(nightData.items).forEach(([itemId, item]) => {
+      const targetShiftData = rec.morningShift?.items ? rec.morningShift : rec.nightShift;
+      const targetShiftType: ShiftType = rec.morningShift?.items ? 'morning' : 'night';
+
+      if (targetShiftData?.items) {
+        Object.entries(targetShiftData.items).forEach(([itemId, item]) => {
           if (item?.expiryDate) {
             const res = checkExpiryAlert(item.expiryDate);
             if (res.status === 'warning_3months' || res.status === 'expired') {
               const def = EMERGENCY_BOX_CATALOG.find((b) => b.id === itemId);
               alerts.push({
-                id: `box_${rec.day}_${itemId}`,
+                id: `box_${rec.day}_${targetShiftType}_${itemId}`,
                 source: 'box',
                 day: rec.day,
                 month: selectedMonth,
                 yearThai: thaiYear,
-                shift: 'night',
+                shift: targetShiftType,
                 itemName: def?.name || itemId,
                 categoryOrShelf: def?.category || 'Emergency Box',
                 expiryDate: item.expiryDate,
@@ -316,9 +315,8 @@ export default function App() {
             }
           }
         });
-      }
-      if (nightData?.cottonBall?.expiryDate && !nightData?.items) {
-        const res = checkExpiryAlert(nightData.cottonBall.expiryDate);
+      } else if (rec.nightShift?.cottonBall?.expiryDate) {
+        const res = checkExpiryAlert(rec.nightShift.cottonBall.expiryDate);
         if (res.status === 'warning_3months' || res.status === 'expired') {
           alerts.push({
             id: `box_${rec.day}_legacy`,
@@ -329,7 +327,7 @@ export default function App() {
             shift: 'night',
             itemName: 'สำลี 5 ก้อน',
             categoryOrShelf: 'Emergency Box',
-            expiryDate: nightData.cottonBall.expiryDate,
+            expiryDate: rec.nightShift.cottonBall.expiryDate,
             daysRemaining: res.daysRemaining,
             status: res.status,
           });
@@ -545,7 +543,8 @@ export default function App() {
         isOpen={isAlertDrawerOpen}
         onClose={() => setIsAlertDrawerOpen(false)}
         onNavigateToItem={(al) => {
-          if (al.source === 'cart') setActiveTab('check_cart');
+          if (al.source === 'medication') setActiveTab('check_med');
+          else if (al.source === 'cart') setActiveTab('check_cart');
           else setActiveTab('check_box');
         }}
       />

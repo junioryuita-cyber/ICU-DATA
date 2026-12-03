@@ -39,7 +39,7 @@ export const ExpiryAlertBanner: React.FC<ExpiryAlertBannerProps> = ({
         {/* Content */}
         <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
           <p className="text-xs text-slate-600">
-            ระบบตรวจพบรายการ <strong>สำลี 5 ก้อน</strong> ที่มีกำหนดวันหมดอายุภายใน 90 วัน (3 เดือน) หรือเกินกำหนด กรุณาประสานงานเบิกเปลี่ยนห่อใหม่:
+            ระบบตรวจพบรายการยาและเวชภัณฑ์ (ยา 29 รายการ / รถ Emergency / Emergency Box) ที่มีกำหนดวันหมดอายุภายใน 90 วัน (3 เดือน) หรือเกินกำหนด กรุณาประสานงานเบิกเปลี่ยน:
           </p>
 
           <div className="space-y-3">
@@ -61,7 +61,11 @@ export const ExpiryAlertBanner: React.FC<ExpiryAlertBannerProps> = ({
                       <PackageCheck className="w-4 h-4" />
                       <span>{al.itemName}</span>
                       <span className="text-xs px-2 py-0.5 rounded-md font-semibold bg-white/70">
-                        {al.source === 'cart' ? 'รถ Emergency' : 'Emergency Box'}
+                        {al.source === 'medication'
+                          ? 'ยาและเวชภัณฑ์'
+                          : al.source === 'cart'
+                          ? 'รถ Emergency'
+                          : 'Emergency Box'}
                       </span>
                     </div>
 

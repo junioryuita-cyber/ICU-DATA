@@ -8,6 +8,8 @@ import {
   THAI_MONTHS,
   THAI_YEARS,
   ICU_MEDICATION_CATALOG,
+  EMERGENCY_CART_CATALOG,
+  EMERGENCY_BOX_CATALOG,
 } from '../types/icu';
 import { getDaysInMonth } from '../services/icuService';
 import { Printer, X, FileText, CheckCircle2 } from 'lucide-react';
@@ -127,22 +129,43 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                 {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
                   const m = medRecords[d];
                   const c = cartRecords[d];
-                  const b = boxRecords[d]?.nightShift;
+                  const bNight = boxRecords[d]?.nightShift;
+                  const bMorning = boxRecords[d]?.morningShift;
 
-                  const getMedMorningSummary = (shift: any, cartShift: any) => {
+                  const countComplete = (items: any, catalog: { id: string; targetCount: number }[]) => {
+                    if (!items) return 0;
+                    let ok = 0;
+                    catalog.forEach((def) => {
+                      const rec = items[def.id];
+                      if (rec && rec.remainingCount !== null && rec.remainingCount >= def.targetCount) {
+                        ok++;
+                      }
+                    });
+                    return ok;
+                  };
+
+                  const getMedMorningSummary = (shift: any, cartShift: any, boxMorningShift: any) => {
                     const hasMed = shift && shift.isComplete;
                     const hasCart = cartShift && cartShift.isComplete;
-                    if (!hasMed && !hasCart) return '-';
+                    const hasBoxExp = boxMorningShift && boxMorningShift.isComplete;
+                    if (!hasMed && !hasCart && !hasBoxExp) return '-';
+                    const medOk = hasMed ? countComplete(shift.items, ICU_MEDICATION_CATALOG) : 0;
+                    const cartOk = hasCart ? countComplete(cartShift.items, EMERGENCY_CART_CATALOG) : 0;
                     return (
                       <div className="space-y-0.5">
                         {hasMed && (
                           <div className="font-semibold text-slate-800">
-                            💊 ยา 29 รายการ: ครบ ({shift.recorderName})
+                            💊 ยา: ครบ {medOk}/{ICU_MEDICATION_CATALOG.length} ({shift.recorderName})
                           </div>
                         )}
                         {hasCart && (
-                          <div className="text-[10px] text-slate-600">
-                            🚑 รถ Emergency: ตรวจแล้ว ({cartShift.recorderName})
+                          <div className="text-[10px] text-slate-700">
+                            🚑 Cart: ครบ {cartOk}/{EMERGENCY_CART_CATALOG.length} ({cartShift.recorderName})
+                          </div>
+                        )}
+                        {hasBoxExp && (
+                          <div className="text-[10px] text-amber-800">
+                            🧰 Box (EXP เช้า): ตรวจแล้ว ({boxMorningShift.recorderName})
                           </div>
                         )}
                         {shift?.overallNotes && (
@@ -154,28 +177,38 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
 
                   const getCartShiftSummary = (cartShift: any) => {
                     if (!cartShift || !cartShift.isComplete) return '-';
+                    const cartOk = countComplete(cartShift.items, EMERGENCY_CART_CATALOG);
                     return (
                       <div>
                         <div className="font-semibold text-slate-800">
-                          ตรวจเรียบร้อย ({cartShift.recorderName})
+                          ครบ {cartOk}/{EMERGENCY_CART_CATALOG.length} ({cartShift.recorderName})
                         </div>
-                        <div className="text-[10px] text-slate-500">
-                          แอลกอฮอล์: {cartShift.alcohol70?.remainingCount ?? '-'} | Adr: {cartShift.adrenaline?.remainingCount ?? '-'} | สำลี: {cartShift.cottonBall?.remainingCount ?? '-'}
-                        </div>
+                        {cartShift.overallNotes && (
+                          <div className="text-[10px] text-slate-500">{cartShift.overallNotes}</div>
+                        )}
                       </div>
                     );
                   };
 
+                  const boxNightOk = bNight ? countComplete(bNight.items, EMERGENCY_BOX_CATALOG) : 0;
+
                   return (
                     <tr key={d} className="border border-slate-300">
                       <td className="border border-slate-300 p-1 font-bold text-center">{d}</td>
-                      <td className="border border-slate-300 p-1">{getMedMorningSummary(m?.shifts?.morning, c?.shifts?.morning)}</td>
+                      <td className="border border-slate-300 p-1">
+                        {getMedMorningSummary(m?.shifts?.morning, c?.shifts?.morning, bMorning)}
+                      </td>
                       <td className="border border-slate-300 p-1">{getCartShiftSummary(c?.shifts?.afternoon)}</td>
                       <td className="border border-slate-300 p-1">{getCartShiftSummary(c?.shifts?.night)}</td>
                       <td className="border border-slate-300 p-1">
-                        {b ? (
+                        {bNight ? (
                           <div>
-                            Alc: {b.alcohol70?.remainingCount ?? '-'} | Adr: {b.adrenaline?.remainingCount ?? '-'} | สำลี: {b.cottonBall?.remainingCount ?? '-'} ({b.recorderName})
+                            <div className="font-semibold text-slate-800">
+                              ครบ {boxNightOk}/{EMERGENCY_BOX_CATALOG.length} ({bNight.recorderName})
+                            </div>
+                            {bNight.overallNotes && (
+                              <div className="text-[10px] text-slate-500">{bNight.overallNotes}</div>
+                            )}
                           </div>
                         ) : (
                           '-'

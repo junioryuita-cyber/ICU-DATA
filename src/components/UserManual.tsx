@@ -305,12 +305,12 @@ export const UserManual: React.FC<UserManualProps> = ({
                   </span>
                 </div>
                 <ul className="text-xs text-slate-600 space-y-1.5 list-disc list-inside leading-relaxed">
-                  <li><strong>รอบเวร:</strong> เช้า (08.00-16.00), บ่าย (16.00-24.00), ดึก (24.00-08.00)</li>
-                  <li><strong>เลขซีลล็อค (Lock Seal No.):</strong> ตรวจสอบหมายเลขซีลพลาสติกล็อครถว่าอยู่ในสภาพสมบูรณ์ ไม่มีการถูกเปิดใช้โดยมิได้รับอนุญาต</li>
-                  <li><strong>ชั้นที่ 1:</strong> ยาฉุกเฉินช่วยชีวิต (Adrenaline, Atropine, Cordarone ฯลฯ)</li>
-                  <li><strong>ชั้นที่ 2:</strong> อุปกรณ์ทางเดินหายใจ (ET-Tube, Laryngoscope Blade, Suction)</li>
-                  <li><strong>ชั้นที่ 3:</strong> สารน้ำ & ชุดให้สารน้ำ (NSS, D5W, IV Catheter)</li>
-                  <li><strong>ชั้นที่ 4 & อุปกรณ์รอบรถ:</strong> แอมบูแบ็ก (Ambu Bag), ถังออกซิเจนฉุกเฉิน และเครื่อง Defibrillator</li>
+                  <li><strong>รอบเวร (3 กะ):</strong> เช้า (08.30-16.30), บ่าย (16.30-00.30), ดึก (00.30-08.30)</li>
+                  <li><strong>ชั้นบนสุด &amp; ชั้นที่ 1:</strong> Laryngoscope, Handle, ถ่านไฟฉาย, Emergency Box 1 และ Emergency Box 2</li>
+                  <li><strong>ชั้นที่ 2 อุปกรณ์เตรียมใส่ ETT:</strong> ถุงมือ no.6–8, Stylet, Sterile gel, ไม้กดลิ้น, ไฟฉาย</li>
+                  <li><strong>ชั้นที่ 3 ฉีดยา/เปิด IV:</strong> Syringe 5–50 ml, Set IV, T-way stopcock, Extension 6 นิ้ว, Needle, 70% Alcohol pad</li>
+                  <li><strong>ชั้นที่ 4–5 อุปกรณ์ใส่ ETT:</strong> ETT no.5.5–8, Magill Forceps, Oropharyngeal airway, Face mask, O2 Mask, Ambu bag, Acetar &amp; 0.9%NaCl 1000 ml</li>
+                  <li><strong>แจ้งเตือนวันหมดอายุ (3 เดือน) &amp; ลงชื่อ:</strong> ช่องวันหมดอายุแสดงเฉพาะ <strong>เวรเช้า</strong> พร้อมลงชื่อผู้บันทึกและหมายเหตุได้ทุกเวร</li>
                 </ul>
               </div>
 
@@ -321,14 +321,14 @@ export const UserManual: React.FC<UserManualProps> = ({
                     <span>กล่อง Emergency Box (26 รายการ)</span>
                   </span>
                   <span className="text-[11px] px-2 py-0.5 bg-indigo-100 text-indigo-800 font-semibold rounded-full">
-                    ตรวจเวรดึก (Night)
+                    สต็อกเวรดึก / EXP เวรเช้า
                   </span>
                 </div>
                 <ul className="text-xs text-slate-600 space-y-1.5 list-disc list-inside leading-relaxed">
-                  <li><strong>รอบเวร:</strong> ตรวจเช็คความสมบูรณ์ประจำ <strong>เวรดึก</strong> ทุกวัน</li>
-                  <li><strong>เลขซีลล็อคกล่อง:</strong> ตรวจสอบซีลล็อคกล่องฉุกเฉิน และบันทึกหมายเลขประจำวัน</li>
-                  <li><strong>รายการยาและเวชภัณฑ์:</strong> ตรวจนับจำนวนยาฉุกเฉิน 26 รายการให้ครบถ้วนพร้อมใช้งานตลอด 24 ชั่วโมง</li>
-                  <li><strong>วันหมดอายุสำลี 5 ก้อน:</strong> ตรวจเช็ควันหมดอายุของสำลีปลอดเชื้อและยาที่ต้องระวังวันหมดอายุ</li>
+                  <li><strong>รอบตรวจสต็อกประจำวัน:</strong> ตรวจนับจำนวนคงเหลือจริงและกรอกหมายเหตุ วันละ 1 ครั้ง ใน <strong>เวรดึก (00.30-08.30 น.)</strong></li>
+                  <li><strong>ตรวจเช็ควันหมดอายุ (เตือน 3 เดือน):</strong> สลับมาที่แท็บ <strong>เวรเช้า (08.30-16.30 น.)</strong> เพื่อกรอกวันหมดอายุ (แสดงเฉพาะเวรเช้า)</li>
+                  <li><strong>รายการยาและเวชภัณฑ์ 26 รายการ:</strong> Medicut, Syringe, Needle, Fixomull, Tegaderm, 0.9% NaCl / 5%DW 100 ml, สำลี 5 ก้อน, Adrenaline, Diazepam ฯลฯ</li>
+                  <li><strong>ลงชื่อผู้บันทึก:</strong> ระบุชื่อ-นามสกุลผู้ตรวจสอบในแต่ละเวรทุกครั้งก่อนกดบันทึก</li>
                 </ul>
               </div>
             </div>

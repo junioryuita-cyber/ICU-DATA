@@ -83,13 +83,13 @@ export const DailyMedicationCheck: React.FC<DailyMedicationCheckProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Form State for the 29 medication items with expiry tracking
+  // Form State for the 29 medication items with expiry tracking (start empty for real entry)
   const [itemsState, setItemsState] = useState<
     Record<string, { count: number | ''; notes: string; expiryDate: string }>
   >(() => {
     const initial: Record<string, { count: number | ''; notes: string; expiryDate: string }> = {};
     ICU_MEDICATION_CATALOG.forEach((med) => {
-      initial[med.id] = { count: med.targetCount, notes: 'ปกติ ครบตามเกณฑ์', expiryDate: '' };
+      initial[med.id] = { count: '', notes: '', expiryDate: '' };
     });
     return initial;
   });
@@ -126,26 +126,26 @@ export const DailyMedicationCheck: React.FC<DailyMedicationCheckProps> = ({
         const saved = morningData.items[med.id];
         if (saved) {
           nextState[med.id] = {
-            count: saved.remainingCount !== null ? saved.remainingCount : '',
+            count: saved.remainingCount !== null && saved.remainingCount !== undefined ? saved.remainingCount : '',
             notes: saved.notes || '',
             expiryDate: saved.expiryDate || '',
           };
         } else {
-          nextState[med.id] = { count: med.targetCount, notes: 'ปกติ', expiryDate: '' };
+          nextState[med.id] = { count: '', notes: '', expiryDate: '' };
         }
       });
       setItemsState(nextState);
       setRecorderName(morningData.recorderName || currentStaff.name || '');
       setOverallNotes(morningData.overallNotes || '');
     } else {
-      // Default to standard stock
+      // Empty defaults for real stock entry
       const defaultState: Record<string, { count: number | ''; notes: string; expiryDate: string }> = {};
       ICU_MEDICATION_CATALOG.forEach((med) => {
-        defaultState[med.id] = { count: med.targetCount, notes: 'ครบถ้วน พร้อมใช้', expiryDate: '' };
+        defaultState[med.id] = { count: '', notes: '', expiryDate: '' };
       });
       setItemsState(defaultState);
       setRecorderName(currentStaff.name || '');
-      setOverallNotes('ตรวจสอบสต็อกยาและเวชภัณฑ์เวรเช้า ครบถ้วนตามเกณฑ์ ICU');
+      setOverallNotes('');
     }
     setSaveSuccess(false);
   }, [selectedDay, selectedMonth, selectedYearCE, records, currentStaff.name]);
@@ -629,7 +629,7 @@ export const DailyMedicationCheck: React.FC<DailyMedicationCheckProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder="เช่น พว. สุดารัตน์ มณีฉาย"
+                  placeholder="ระบุชื่อ-นามสกุล พยาบาลผู้ตรวจเวร"
                   value={recorderName}
                   onChange={(e) => setRecorderName(e.target.value)}
                   className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-800"

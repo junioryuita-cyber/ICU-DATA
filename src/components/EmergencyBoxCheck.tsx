@@ -17,22 +17,14 @@ import {
   Briefcase,
   Save,
   CheckCircle2,
-  Calendar,
-  Clock,
   User,
-  Zap,
-  FileText,
-  ChevronLeft,
-  ChevronRight,
   AlertTriangle,
-  Lock,
   Sparkles,
   Search,
   Filter,
-  Check,
-  RotateCcw,
   Moon,
-  ShieldCheck,
+  Sun,
+  Clock,
 } from 'lucide-react';
 
 interface EmergencyBoxCheckProps {
@@ -71,20 +63,23 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
     }
   }, [daysInMonth, selectedDay]);
 
+  const [activeShift, setActiveShift] = useState<'night' | 'morning'>('night');
+  const isMorningShift = activeShift === 'morning';
+
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Form states for the 26 items in Emergency Box
+  // Form states for the 26 items in Emergency Box (start empty for real entry)
   const [itemsState, setItemsState] = useState<
     Record<string, { count: number | ''; notes: string; expiryDate: string }>
   >(() => {
     const initial: Record<string, { count: number | ''; notes: string; expiryDate: string }> = {};
     EMERGENCY_BOX_CATALOG.forEach((item) => {
       initial[item.id] = {
-        count: item.targetCount,
-        notes: 'กล่องซีลเรียบร้อย',
+        count: '',
+        notes: '',
         expiryDate: '',
       };
     });
@@ -92,7 +87,7 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
   });
 
   const [recorderName, setRecorderName] = useState<string>(currentStaff.name || '');
-  const [overallNotes, setOverallNotes] = useState<string>('กล่อง Emergency Box ซีลล็อกสภาพสมบูรณ์ ไม่มีการแกะใช้');
+  const [overallNotes, setOverallNotes] = useState<string>('');
 
   // Categories list
   const categories = useMemo(() => {
@@ -111,65 +106,50 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
     });
   }, [selectedCategory, searchTerm]);
 
-  // Synchronize state when selected day, month, year, or records change
+  // Synchronize state when selected day, activeShift, month, year, or records change
   useEffect(() => {
     const dayRecord = records[selectedDay];
-    const nightData = dayRecord?.nightShift;
+    const shiftData = activeShift === 'night' ? dayRecord?.nightShift : dayRecord?.morningShift;
 
-    if (nightData && nightData.items) {
+    if (shiftData && shiftData.items) {
       const nextState: Record<string, { count: number | ''; notes: string; expiryDate: string }> = {};
       EMERGENCY_BOX_CATALOG.forEach((item) => {
-        const saved = nightData.items?.[item.id];
+        const saved = shiftData.items?.[item.id];
         if (saved) {
           nextState[item.id] = {
-            count: saved.remainingCount !== null ? saved.remainingCount : '',
+            count: saved.remainingCount !== null && saved.remainingCount !== undefined ? saved.remainingCount : '',
             notes: saved.notes || '',
             expiryDate: saved.expiryDate || '',
           };
         } else {
-          // Backward compatibility check
-          if (item.id === 'box_alcohol_70' && nightData.alcohol70) {
-            nextState[item.id] = {
-              count: nightData.alcohol70.remainingCount ?? item.targetCount,
-              notes: nightData.alcohol70.notes || '',
-              expiryDate: '',
-            };
-          } else if (item.id === 'box_adrenaline' && nightData.adrenaline) {
-            nextState[item.id] = {
-              count: nightData.adrenaline.remainingCount ?? item.targetCount,
-              notes: nightData.adrenaline.notes || '',
-              expiryDate: '',
-            };
-          } else if (item.id === 'box_cotton_5' && nightData.cottonBall) {
-            nextState[item.id] = {
-              count: nightData.cottonBall.remainingCount ?? item.targetCount,
-              notes: nightData.cottonBall.notes || '',
-              expiryDate: nightData.cottonBall.expiryDate || '',
-            };
-          } else {
-            nextState[item.id] = { count: item.targetCount, notes: 'ครบตามเกณฑ์', expiryDate: '' };
-          }
+          nextState[item.id] = { count: '', notes: '', expiryDate: '' };
         }
       });
       setItemsState(nextState);
-      setRecorderName(nightData.recorderName || currentStaff.name || '');
-      setOverallNotes(nightData.overallNotes || 'กล่อง Emergency Box ซีลล็อกสภาพสมบูรณ์');
+      setRecorderName(shiftData.recorderName || currentStaff.name || '');
+      setOverallNotes(shiftData.overallNotes || '');
     } else {
-      // Default standard stock
+      // Empty defaults for real stock / expiry entry
+      // If switching to morning expiry check and night stock already exists, copy stock counts as convenient reference (not notes/expiry)
+      const nightRefItems = activeShift === 'morning' ? dayRecord?.nightShift?.items : undefined;
       const defaultState: Record<string, { count: number | ''; notes: string; expiryDate: string }> = {};
       EMERGENCY_BOX_CATALOG.forEach((item) => {
+        const refSaved = nightRefItems?.[item.id];
         defaultState[item.id] = {
-          count: item.targetCount,
-          notes: 'ครบตามเกณฑ์ พร้อมใช้',
+          count:
+            refSaved && refSaved.remainingCount !== null && refSaved.remainingCount !== undefined
+              ? refSaved.remainingCount
+              : '',
+          notes: '',
           expiryDate: '',
         };
       });
       setItemsState(defaultState);
       setRecorderName(currentStaff.name || '');
-      setOverallNotes('ตรวจเช็คอุปกรณ์กล่องฉุกเฉินครบ 26 รายการ ซีลล็อกเรียบร้อย');
+      setOverallNotes('');
     }
     setSaveSuccess(false);
-  }, [selectedDay, selectedMonth, selectedYearCE, records, currentStaff.name]);
+  }, [selectedDay, activeShift, selectedMonth, selectedYearCE, records, currentStaff.name]);
 
   const handleCountChange = (id: string, value: string) => {
     setItemsState((prev) => ({
@@ -257,7 +237,8 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
             ? 'low'
             : 'empty';
 
-        const expAlert = itemVal?.expiryDate ? checkExpiryAlert(itemVal.expiryDate).status : 'normal';
+        const expiryDate = isMorningShift ? itemVal?.expiryDate || '' : '';
+        const expAlert = expiryDate ? checkExpiryAlert(expiryDate).status : 'normal';
 
         itemsMap[item.id] = {
           remainingCount: val,
@@ -265,44 +246,36 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
           unit: item.unit,
           notes: itemVal?.notes?.trim() || '',
           status,
-          expiryDate: itemVal?.expiryDate || '',
+          expiryDate,
           expiryAlert: expAlert,
         };
       });
 
-      const nightShiftData = {
+      const shiftData = {
         recorderName: (recorderName.trim() || currentStaff.name || 'พยาบาลวิชาชีพ ICU').trim(),
         recorderRole: currentStaff.role || 'พยาบาลวิชาชีพ',
         checkedAt: new Date().toISOString(),
         items: itemsMap,
-        alcohol70: itemsMap['box_alcohol_70'] || { remainingCount: 10, targetCount: 10, unit: 'แผ่น', notes: 'ครบ', status: 'complete' },
-        adrenaline: itemsMap['box_adrenaline'] || { remainingCount: 5, targetCount: 5, unit: 'amp', notes: 'ครบ', status: 'complete' },
-        cottonBall: {
-          remainingCount: itemsMap['box_cotton_5']?.remainingCount ?? 2,
-          targetCount: 2,
-          unit: 'ห่อ',
-          notes: itemsMap['box_cotton_5']?.notes || 'ปกติ',
-          status: 'complete',
-          expiryDate: itemsMap['box_cotton_5']?.expiryDate || '',
-          expiryAlert: itemsMap['box_cotton_5']?.expiryAlert || 'normal',
-        },
         overallNotes: overallNotes.trim(),
         isComplete: true,
       };
 
+      const shiftKey = activeShift === 'night' ? 'nightShift' : 'morningShift';
       await saveEmergencyBoxRecord(
         selectedYearCE,
         thaiYear,
         selectedMonth,
         selectedDay,
-        nightShiftData
+        shiftData,
+        shiftKey
       );
 
       setSaveSuccess(true);
       if (onToast) {
+        const shiftLabel = activeShift === 'night' ? 'เวรดึก 00.30-08.30 น.' : 'เวรเช้า 08.30-16.30 น. (วันหมดอายุ)';
         onToast({
           type: 'success',
-          title: `บันทึก Emergency Box (เวรดึก) สำเร็จ`,
+          title: `บันทึก Emergency Box (${shiftLabel}) สำเร็จ`,
           message: `บันทึกอุปกรณ์กล่องฉุกเฉิน 26 รายการ วันที่ ${selectedDay} ${monthObj.name} พ.ศ. ${thaiYear} ลง Firebase Firestore เรียบร้อยแล้ว`,
           collection: 'icu_emergency_box',
           docId: `${selectedYearCE}_${String(selectedMonth).padStart(2, '0')}_${String(selectedDay).padStart(2, '0')}`,
@@ -368,7 +341,7 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
             Emergency Box ประจำเดือน — {monthObj.name} พ.ศ. {thaiYear}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            บันทึกอุปกรณ์ช่วยชีวิตฉุกเฉิน 26 รายการ พร้อมตรวจสอบวันหมดอายุล่วงหน้า 3 เดือน และลงชื่อผู้ตรวจบันทึกทุกเวรดึก
+            ตรวจนับสต็อก 26 รายการ วันละ 1 ครั้งในเวรดึก (00.30-08.30 น.) และตรวจเช็ควันหมดอายุล่วงหน้า 3 เดือนเฉพาะเวรเช้า (08.30-16.30 น.) พร้อมลงชื่อผู้บันทึกในแต่ละเวร
           </p>
         </div>
 
@@ -419,14 +392,14 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
       <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
         <div className="flex items-center justify-between px-2">
           <span className="text-xs font-bold text-slate-700">
-            เลือกวันที่ตรวจเช็ค (เวรดึก 00.30 - 08.30 น.):
+            เลือกวันที่ตรวจเช็ค (เดือน {monthObj.name} พ.ศ. {thaiYear}):
           </span>
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+          <div className="flex items-center gap-2 text-[11px] text-slate-500">
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500"></span> ตรวจแล้ว
+              <span className="w-2 h-2 rounded-full bg-indigo-600"></span> ดึก (สต็อก)
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-slate-300"></span> ยังไม่ตรวจ
+              <span className="w-2 h-2 rounded-full bg-amber-500"></span> เช้า (หมดอายุ)
             </span>
           </div>
         </div>
@@ -436,7 +409,8 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
             {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
               const isSelected = d === selectedDay;
               const rec = records[d];
-              const isDone = !!rec?.nightShift?.isComplete;
+              const hasNight = !!rec?.nightShift?.isComplete;
+              const hasMorning = !!rec?.morningShift?.isComplete;
 
               return (
                 <button
@@ -446,18 +420,15 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
                   className={`w-10 h-12 rounded-xl flex flex-col items-center justify-center text-xs transition-all relative cursor-pointer border ${
                     isSelected
                       ? 'bg-indigo-600 border-indigo-700 text-white font-black shadow-md ring-2 ring-indigo-300'
-                      : isDone
+                      : hasNight
                       ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-900 font-semibold'
                       : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                   }`}
                 >
                   <span className="text-xs">{d}</span>
-                  <div className="mt-0.5">
-                    {isDone ? (
-                      <Check className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />
-                    ) : (
-                      <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-indigo-300' : 'bg-slate-300'}`} />
-                    )}
+                  <div className="flex gap-1 mt-1">
+                    <span className={`w-1.5 h-1.5 rounded-full ${hasNight ? (isSelected ? 'bg-white' : 'bg-indigo-600') : 'bg-slate-300'}`} />
+                    <span className={`w-1.5 h-1.5 rounded-full ${hasMorning ? (isSelected ? 'bg-amber-200' : 'bg-amber-500') : 'bg-slate-300'}`} />
                   </div>
                 </button>
               );
@@ -466,16 +437,98 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
         </div>
       </div>
 
-      {/* 4. Form Container */}
+      {/* 4. Shift Switcher (เวรดึก: สต็อกประจำวัน 1 ครั้ง/วัน | เวรเช้า: ช่องแจ้งเตือนวันหมดอายุ 3 เดือน) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setActiveShift('night')}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+            activeShift === 'night'
+              ? 'bg-white border-indigo-500 shadow-md ring-2 ring-indigo-500/20'
+              : 'bg-white/80 hover:bg-white border-slate-200 shadow-2xs'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+              <Moon className="w-4 h-4 text-indigo-600" />
+              <span>เวรดึก — ตรวจสต็อกประจำวัน (1 ครั้ง/วัน)</span>
+            </span>
+            {records[selectedDay]?.nightShift?.isComplete ? (
+              <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>ตรวจแล้ว</span>
+              </span>
+            ) : (
+              <span className="text-[11px] font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+                ยังไม่บันทึก
+              </span>
+            )}
+          </div>
+          <div className="text-xs text-slate-500 flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-slate-400" />
+            <span>รอบเวลา: <span className="font-semibold text-slate-700">00.30 - 08.30 น.</span> (กรอกจำนวนคงเหลือใน stock + หมายเหตุ)</span>
+          </div>
+          {records[selectedDay]?.nightShift?.recorderName && (
+            <div className="text-[11px] text-slate-600 mt-2 pt-2 border-t border-slate-100">
+              ผู้ตรวจเวรดึก: <span className="font-semibold text-slate-900">{records[selectedDay]?.nightShift?.recorderName}</span>
+            </div>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveShift('morning')}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+            activeShift === 'morning'
+              ? 'bg-white border-amber-500 shadow-md ring-2 ring-amber-500/20'
+              : 'bg-white/80 hover:bg-white border-slate-200 shadow-2xs'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+              <Sun className="w-4 h-4 text-amber-500" />
+              <span>เวรเช้า — แจ้งเตือนวันหมดอายุ (ล่วงหน้า 3 เดือน)</span>
+            </span>
+            {records[selectedDay]?.morningShift?.isComplete ? (
+              <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>ตรวจแล้ว</span>
+              </span>
+            ) : (
+              <span className="text-[11px] font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+                ยังไม่บันทึก
+              </span>
+            )}
+          </div>
+          <div className="text-xs text-slate-500 flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-slate-400" />
+            <span>รอบเวลา: <span className="font-semibold text-slate-700">08.30 - 16.30 น.</span> (ช่องวันหมดอายุแสดงเฉพาะเวรเช้า)</span>
+          </div>
+          {records[selectedDay]?.morningShift?.recorderName && (
+            <div className="text-[11px] text-slate-600 mt-2 pt-2 border-t border-slate-100">
+              ผู้ตรวจเวรเช้า: <span className="font-semibold text-slate-900">{records[selectedDay]?.morningShift?.recorderName}</span>
+            </div>
+          )}
+        </button>
+      </div>
+
+      {/* 5. Form Container */}
       <form onSubmit={handleSave} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
         {/* Form Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 bg-indigo-100 text-indigo-900 border border-indigo-300 rounded-lg text-xs font-bold flex items-center gap-1.5">
-                <Moon className="w-3.5 h-3.5 text-indigo-600" />
-                <span>เวรดึก (00.30 - 08.30 น.) — วันละ 1 ครั้ง</span>
-              </span>
+              {activeShift === 'night' ? (
+                <span className="px-2.5 py-1 bg-indigo-100 text-indigo-900 border border-indigo-300 rounded-lg text-xs font-bold flex items-center gap-1.5">
+                  <Moon className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>เวรดึก (00.30 - 08.30 น.) — วันละ 1 ครั้ง</span>
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold flex items-center gap-1.5">
+                  <Sun className="w-3.5 h-3.5 text-amber-600" />
+                  <span>เวรเช้า (08.30 - 16.30 น.) — ตรวจเช็ควันหมดอายุ 3 เดือน</span>
+                </span>
+              )}
               <span className="text-xs text-slate-400">|</span>
               <span className="text-xs font-semibold text-slate-600">
                 วันที่ {selectedDay} {monthObj.name} พ.ศ. {thaiYear}
@@ -494,10 +547,15 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
               <span className="text-rose-700 font-semibold bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
                 หมด: {formStats.empty}
               </span>
-              {formStats.expiringWarning > 0 && (
+              {isMorningShift && formStats.expiringWarning > 0 && (
                 <span className="text-amber-800 font-semibold bg-amber-100 px-2 py-0.5 rounded-md border border-amber-300 flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3 text-amber-600" />
                   <span>ใกล้หมดอายุใน 3 เดือน ({formStats.expiringWarning})</span>
+                </span>
+              )}
+              {!isMorningShift && (
+                <span className="text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                  ช่องแจ้งเตือนวันหมดอายุ (3 เดือน) แสดงเฉพาะเวรเช้า
                 </span>
               )}
             </div>
@@ -520,12 +578,14 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
               <User className="w-3.5 h-3.5 text-indigo-600" />
-              <span>ชื่อ-นามสกุล พยาบาลผู้ตรวจ (เวรดึก) *</span>
+              <span>
+                ลงชื่อผู้บันทึกข้อมูล ({activeShift === 'night' ? 'เวรดึก 00.30-08.30' : 'เวรเช้า 08.30-16.30'}) *
+              </span>
             </label>
             <input
               type="text"
               required
-              placeholder="เช่น พว. ปิยะวัฒน์ เจริญสุข"
+              placeholder="ระบุชื่อ-นามสกุล พยาบาลผู้ตรวจเวร"
               value={recorderName}
               onChange={(e) => setRecorderName(e.target.value)}
               className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800"
@@ -592,7 +652,9 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
                   <th className="py-2.5 px-3 w-24 text-center">เกณฑ์มาตรฐาน</th>
                   <th className="py-2.5 px-3 w-44 text-center">คงเหลือจริง</th>
                   <th className="py-2.5 px-3 w-24 text-center">สถานะ</th>
-                  <th className="py-2.5 px-3 w-40">วันหมดอายุ (เตือน 3 ด.)</th>
+                  {isMorningShift && (
+                    <th className="py-2.5 px-3 w-40">วันหมดอายุ (เตือน 3 ด.)</th>
+                  )}
                   <th className="py-2.5 px-3 min-w-[150px]">หมายเหตุ</th>
                 </tr>
               </thead>
@@ -605,7 +667,7 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
                   const isLow = hasCount && countVal > 0 && countVal < item.targetCount;
                   const isEmpty = hasCount && countVal === 0;
 
-                  const expAlert = state?.expiryDate ? checkExpiryAlert(state.expiryDate) : null;
+                  const expAlert = isMorningShift && state?.expiryDate ? checkExpiryAlert(state.expiryDate) : null;
                   const isWarning = expAlert?.status === 'warning_3months';
                   const isExpired = expAlert?.status === 'expired';
 
@@ -704,31 +766,33 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
                         {!hasCount && <span className="text-slate-400">-</span>}
                       </td>
 
-                      <td className="py-2.5 px-3">
-                        <input
-                          type="date"
-                          value={state?.expiryDate || ''}
-                          onChange={(e) => handleExpiryDateChange(item.id, e.target.value)}
-                          className={`w-full px-2 py-1 text-xs border rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
-                            isExpired
-                              ? 'border-rose-400 bg-rose-50 text-rose-900 font-bold'
-                              : isWarning
-                              ? 'border-amber-400 bg-amber-50 text-amber-900 font-bold'
-                              : 'border-slate-200 bg-white text-slate-700'
-                          }`}
-                        />
-                        {isWarning && (
-                          <div className="text-[10px] text-amber-700 font-semibold mt-0.5 flex items-center gap-1">
-                            <AlertTriangle className="w-3 h-3" />
-                            <span>เหลือ {expAlert.daysRemaining} วัน (&le; 3 ด.)</span>
-                          </div>
-                        )}
-                        {isExpired && (
-                          <div className="text-[10px] text-rose-700 font-bold mt-0.5">
-                            หมดอายุแล้ว!
-                          </div>
-                        )}
-                      </td>
+                      {isMorningShift && (
+                        <td className="py-2.5 px-3">
+                          <input
+                            type="date"
+                            value={state?.expiryDate || ''}
+                            onChange={(e) => handleExpiryDateChange(item.id, e.target.value)}
+                            className={`w-full px-2 py-1 text-xs border rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
+                              isExpired
+                                ? 'border-rose-400 bg-rose-50 text-rose-900 font-bold'
+                                : isWarning
+                                ? 'border-amber-400 bg-amber-50 text-amber-900 font-bold'
+                                : 'border-slate-200 bg-white text-slate-700'
+                            }`}
+                          />
+                          {isWarning && (
+                            <div className="text-[10px] text-amber-700 font-semibold mt-0.5 flex items-center gap-1">
+                              <AlertTriangle className="w-3 h-3" />
+                              <span>เหลือ {expAlert.daysRemaining} วัน (&le; 3 ด.)</span>
+                            </div>
+                          )}
+                          {isExpired && (
+                            <div className="text-[10px] text-rose-700 font-bold mt-0.5">
+                              หมดอายุแล้ว!
+                            </div>
+                          )}
+                        </td>
+                      )}
 
                       <td className="py-2.5 px-3">
                         <input
@@ -753,7 +817,9 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
             {saveSuccess ? (
               <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200 text-xs font-bold animate-pulse">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>บันทึก Emergency Box (เวรดึก) สำเร็จแล้ว</span>
+                <span>
+                  บันทึก Emergency Box ({activeShift === 'night' ? 'เวรดึก' : 'เวรเช้า - วันหมดอายุ'}) สำเร็จแล้ว
+                </span>
               </div>
             ) : (
               <p className="text-xs text-slate-400">
@@ -771,7 +837,7 @@ export const EmergencyBoxCheck: React.FC<EmergencyBoxCheckProps> = ({
             <span>
               {isSaving
                 ? 'กำลังบันทึกลง Cloud...'
-                : `บันทึก Emergency Box (เวรดึก) วันที่ ${selectedDay} ${monthObj.short}`}
+                : `บันทึก Emergency Box (${activeShift === 'night' ? 'เวรดึก' : 'เวรเช้า'}) วันที่ ${selectedDay} ${monthObj.short}`}
             </span>
           </button>
         </div>

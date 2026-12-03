@@ -18,10 +18,6 @@ import {
   DailyHumidityRecord,
   StaffRecorder,
   ShiftType,
-  ICU_MEDICATION_CATALOG,
-  EMERGENCY_CART_CATALOG,
-  EMERGENCY_BOX_CATALOG,
-  MedicationItemRecord,
 } from '../types/icu';
 
 // Firestore collection names for ICU-DATA
@@ -336,34 +332,36 @@ export async function saveEmergencyBoxRecord(
   yearThai: number,
   month: number,
   day: number,
-  nightShiftData: any
+  shiftData: any,
+  shiftKey: 'nightShift' | 'morningShift' = 'nightShift'
 ): Promise<void> {
   const cacheKey = `box_${yearCE}_${month}`;
   const currentMap = getLocalCache<Record<number, DailyEmergencyBoxRecord>>(cacheKey, {});
 
-  const record: DailyEmergencyBoxRecord = {
+  const existingRecord: DailyEmergencyBoxRecord = currentMap[day] || {
     day,
     month,
     yearCE,
     yearThai,
-    nightShift: nightShiftData,
-    updatedAt: new Date().toISOString(),
   };
 
-  currentMap[day] = record;
+  existingRecord[shiftKey] = shiftData;
+  existingRecord.updatedAt = new Date().toISOString();
+
+  currentMap[day] = existingRecord;
   setLocalCache(cacheKey, currentMap);
 
   try {
     const docId = makeDocId(yearCE, month, day);
     const docRef = doc(db, COLL_EMERGENCY_BOX, docId);
-    await setDoc(docRef, record, { merge: true });
+    await setDoc(docRef, existingRecord, { merge: true });
   } catch (err) {
     console.error('Firestore saveEmergencyBoxRecord error:', err);
     throw err;
   }
 }
 
-// 5. Medication Fridge Temperature (14.00, 22.00, 06.00, Max/Min 09.00)
+// 5. Medication Fridge Temperature (14.00, 22.00, 06.00)
 export function subscribeMonthFridgeTemp(
   yearCE: number,
   month: number,
@@ -549,321 +547,4 @@ export async function clearMonthData(yearCE: number, month: number): Promise<voi
   }
 
   await Promise.all(deletePromises);
-}
-
-// Sample Data Generator (deprecated - kept for backwards compatibility)
-export async function generateSampleMonthData(
-  yearCE: number,
-  yearThai: number,
-  month: number,
-  staffNames: string[]
-): Promise<void> {
-  const daysInMonth = getDaysInMonth(yearCE, month);
-  const today = new Date();
-  const currentDay = yearCE === today.getFullYear() && month === today.getMonth() + 1 ? today.getDate() : 15;
-  const daysToFill = Math.min(daysInMonth, Math.max(7, currentDay));
-
-  const names = staffNames.length > 0 ? staffNames : ['พว. กานดา รัตนวิชัย', 'พว. สมชาย ทรงคุณ', 'พว. ณภัทร สุขสมบูรณ์'];
-
-  // Calculate future expiry dates for cotton (e.g. 60 days ahead = 3-month warning, 180 days = normal)
-  const warningExpiry = new Date(Date.now() + 65 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-  const normalExpiry = new Date(Date.now() + 240 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-
-  const medsMap: Record<number, DailyMedicationRecord> = {};
-  const cartMap: Record<number, DailyEmergencyCartRecord> = {};
-  const boxMap: Record<number, DailyEmergencyBoxRecord> = {};
-  const fridgeMap: Record<number, DailyFridgeTempRecord> = {};
-  const humMap: Record<number, DailyHumidityRecord> = {};
-
-  for (let day = 1; day <= daysToFill; day++) {
-    const docId = makeDocId(yearCE, month, day);
-    const nurse1 = names[(day + 0) % names.length];
-    const nurse2 = names[(day + 1) % names.length];
-    const nurse3 = names[(day + 2) % names.length];
-
-    // 1. Medication (29 items with expiry dates)
-    const generateShiftItems = (isAfternoonDay3: boolean): Record<string, MedicationItemRecord> => {
-      const itemsMap: Record<string, MedicationItemRecord> = {};
-      ICU_MEDICATION_CATALOG.forEach((med, idx) => {
-        let count = med.targetCount;
-        let notes = 'ปกติ ครบตามเกณฑ์';
-        let status: 'complete' | 'low' | 'empty' = 'complete';
-
-        if (isAfternoonDay3 && med.id === 'adrenaline') {
-          count = 9;
-          notes = 'ใช้ 1 amp ใน CPR เบิกชดเชยแล้ว';
-          status = 'low';
-        }
-
-        // Add sample expiry dates (some warning < 90 days, others safe)
-        const expDate = idx === 1 || idx === 8 || idx === 15 ? warningExpiry : normalExpiry;
-        const expAlert = idx === 1 || idx === 8 || idx === 15 ? 'warning_3months' : 'normal';
-
-        itemsMap[med.id] = {
-          remainingCount: count,
-          targetCount: med.targetCount,
-          unit: med.unit,
-          notes,
-          status,
-          expiryDate: expDate,
-          expiryAlert: expAlert,
-        };
-      });
-      return itemsMap;
-    };
-
-    const medRecord: DailyMedicationRecord = {
-      day,
-      month,
-      yearCE,
-      yearThai,
-      shifts: {
-        morning: {
-          recorderName: nurse1,
-          recorderRole: 'พยาบาลวิชาชีพ',
-          checkedAt: `${yearCE}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} 09:15:00`,
-          items: generateShiftItems(false),
-          overallNotes: 'ตรวจสอบครบ 29 รายการ สภาพสมบูรณ์',
-          isComplete: true,
-        },
-        afternoon: {
-          recorderName: nurse2,
-          recorderRole: 'พยาบาลวิชาชีพ',
-          checkedAt: `${yearCE}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} 17:00:00`,
-          items: generateShiftItems(day === 3),
-          overallNotes: day === 3 ? 'มีการใช้ยา CPR ระหว่างเวร' : 'ส่งเวรเรียบร้อย',
-          isComplete: true,
-        },
-        night: {
-          recorderName: nurse3,
-          recorderRole: 'พยาบาลวิชาชีพ',
-          checkedAt: `${yearCE}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} 01:20:00`,
-          items: generateShiftItems(false),
-          overallNotes: 'พร้อมใช้งานตลอด 24 ชั่วโมง',
-          isComplete: true,
-        },
-      },
-      updatedAt: new Date().toISOString(),
-    };
-    medsMap[day] = medRecord;
-
-    // 2. Emergency Cart (45 items across 5 shelves)
-    const generateCartItems = (): Record<string, MedicationItemRecord> => {
-      const itemsMap: Record<string, MedicationItemRecord> = {};
-      EMERGENCY_CART_CATALOG.forEach((item, idx) => {
-        const expDate = idx === 12 || idx === 25 ? warningExpiry : normalExpiry;
-        const expAlert = idx === 12 || idx === 25 ? 'warning_3months' : 'normal';
-        itemsMap[item.id] = {
-          remainingCount: item.targetCount,
-          targetCount: item.targetCount,
-          unit: item.unit,
-          notes: 'พร้อมใช้งาน',
-          status: 'complete',
-          expiryDate: expDate,
-          expiryAlert: expAlert,
-        };
-      });
-      return itemsMap;
-    };
-
-    const cartRecord: DailyEmergencyCartRecord = {
-      day,
-      month,
-      yearCE,
-      yearThai,
-      shifts: {
-        morning: {
-          recorderName: nurse1,
-          items: generateCartItems(),
-          alcohol70: { remainingCount: 10, targetCount: 10, unit: 'แผ่น', notes: 'พร้อมใช้', status: 'complete' },
-          adrenaline: { remainingCount: 5, targetCount: 5, unit: 'amp', notes: 'พร้อมใช้', status: 'complete' },
-          cottonBall: {
-            remainingCount: 2,
-            targetCount: 2,
-            unit: 'ห่อ',
-            notes: 'ซองปิดผนึกเรียบร้อย',
-            status: 'complete',
-            expiryDate: day % 2 === 0 ? warningExpiry : normalExpiry,
-            expiryAlert: day % 2 === 0 ? 'warning_3months' : 'normal',
-          },
-          isComplete: true,
-        },
-        afternoon: {
-          recorderName: nurse2,
-          items: generateCartItems(),
-          alcohol70: { remainingCount: 10, targetCount: 10, unit: 'แผ่น', notes: 'ครบ', status: 'complete' },
-          adrenaline: { remainingCount: 5, targetCount: 5, unit: 'amp', notes: 'ครบ', status: 'complete' },
-          cottonBall: {
-            remainingCount: 2,
-            targetCount: 2,
-            unit: 'ห่อ',
-            notes: 'ปกติ',
-            status: 'complete',
-            expiryDate: day % 2 === 0 ? warningExpiry : normalExpiry,
-            expiryAlert: day % 2 === 0 ? 'warning_3months' : 'normal',
-          },
-          isComplete: true,
-        },
-        night: {
-          recorderName: nurse3,
-          items: generateCartItems(),
-          alcohol70: { remainingCount: 10, targetCount: 10, unit: 'แผ่น', notes: 'ครบ', status: 'complete' },
-          adrenaline: { remainingCount: 5, targetCount: 5, unit: 'amp', notes: 'ครบ', status: 'complete' },
-          cottonBall: {
-            remainingCount: 2,
-            targetCount: 2,
-            unit: 'ห่อ',
-            notes: 'ตรวจเรียบร้อย',
-            status: 'complete',
-            expiryDate: day % 2 === 0 ? warningExpiry : normalExpiry,
-            expiryAlert: day % 2 === 0 ? 'warning_3months' : 'normal',
-          },
-          isComplete: true,
-        },
-      },
-      updatedAt: new Date().toISOString(),
-    };
-    cartMap[day] = cartRecord;
-
-    // 3. Emergency Box (26 items, Daily once in Night shift)
-    const generateBoxItems = (): Record<string, MedicationItemRecord> => {
-      const itemsMap: Record<string, MedicationItemRecord> = {};
-      EMERGENCY_BOX_CATALOG.forEach((item, idx) => {
-        const expDate = idx === 0 || idx === 21 || idx === 22 ? warningExpiry : normalExpiry;
-        const expAlert = idx === 0 || idx === 21 || idx === 22 ? 'warning_3months' : 'normal';
-        itemsMap[item.id] = {
-          remainingCount: item.targetCount,
-          targetCount: item.targetCount,
-          unit: item.unit,
-          notes: 'ตรวจสภาพและวันหมดอายุเรียบร้อย',
-          status: 'complete',
-          expiryDate: expDate,
-          expiryAlert: expAlert,
-        };
-      });
-      return itemsMap;
-    };
-
-    const boxRecord: DailyEmergencyBoxRecord = {
-      day,
-      month,
-      yearCE,
-      yearThai,
-      nightShift: {
-        recorderName: nurse3,
-        items: generateBoxItems(),
-        alcohol70: { remainingCount: 10, targetCount: 10, unit: 'แผ่น', notes: 'กล่องล็อกซีลเรียบร้อย', status: 'complete' },
-        adrenaline: { remainingCount: 5, targetCount: 5, unit: 'amp', notes: 'ครบตามเกณฑ์', status: 'complete' },
-        cottonBall: {
-          remainingCount: 2,
-          targetCount: 2,
-          unit: 'ห่อ',
-          notes: 'ตรวจวันหมดอายุแล้ว',
-          status: 'complete',
-          expiryDate: warningExpiry,
-          expiryAlert: 'warning_3months',
-        },
-        overallNotes: 'ซีลล็อกหมายเลข ICU-BOX-04 สภาพสมบูรณ์',
-        isComplete: true,
-      },
-      updatedAt: new Date().toISOString(),
-    };
-    boxMap[day] = boxRecord;
-
-    // 4. Fridge Temp (Range 2 - 8 °C, Recorded at 14.00, 22.00, 06.00 + Max/Min 09.00)
-    const baseT = 4.2 + Math.sin(day * 0.7) * 1.5;
-    const temp14 = Number((baseT + (Math.random() * 0.8 - 0.4)).toFixed(1));
-    const temp22 = Number((baseT - 0.3 + (Math.random() * 0.6 - 0.3)).toFixed(1));
-    const temp06 = Number((baseT - 0.6 + (Math.random() * 0.6 - 0.3)).toFixed(1));
-    const max09 = Number((Math.max(temp14, temp22, temp06) + 0.6).toFixed(1));
-    const min09 = Number((Math.min(temp14, temp22, temp06) - 0.5).toFixed(1));
-
-    const tempRecord: DailyFridgeTempRecord = {
-      day,
-      month,
-      yearCE,
-      yearThai,
-      morning_14: {
-        temp: temp14,
-        recorderName: nurse1,
-        status: temp14 >= 2 && temp14 <= 8 ? 'normal' : temp14 < 2 ? 'low' : 'high',
-        notes: 'อุณหภูมิอยู่ในเกณฑ์มาตรฐาน',
-      },
-      afternoon_22: {
-        temp: temp22,
-        recorderName: nurse2,
-        status: temp22 >= 2 && temp22 <= 8 ? 'normal' : temp22 < 2 ? 'low' : 'high',
-        notes: 'ปกติ',
-      },
-      night_06: {
-        temp: temp06,
-        recorderName: nurse3,
-        status: temp06 >= 2 && temp06 <= 8 ? 'normal' : temp06 < 2 ? 'low' : 'high',
-        notes: 'ปกติ',
-      },
-      dailyMax_09: {
-        temp: max09,
-        recorderName: nurse1,
-        notes: 'อ่านค่า Max Thermometer 09.00',
-      },
-      dailyMin_09: {
-        temp: min09,
-        recorderName: nurse1,
-        notes: 'อ่านค่า Min Thermometer 09.00',
-      },
-      updatedAt: new Date().toISOString(),
-    };
-    fridgeMap[day] = tempRecord;
-
-    // 5. Humidity (Range 40 - 75 %RH, Recorded at 14.00, 22.00, 06.00)
-    const baseH = 55 + Math.cos(day * 0.5) * 8;
-    const hum14 = Number((baseH + (Math.random() * 6 - 3)).toFixed(0));
-    const hum22 = Number((baseH + 3 + (Math.random() * 4 - 2)).toFixed(0));
-    const hum06 = Number((baseH + 5 + (Math.random() * 4 - 2)).toFixed(0));
-
-    const humRecord: DailyHumidityRecord = {
-      day,
-      month,
-      yearCE,
-      yearThai,
-      morning_14: {
-        humidity: hum14,
-        recorderName: nurse1,
-        status: hum14 >= 40 && hum14 <= 75 ? 'normal' : hum14 < 40 ? 'low' : 'high',
-        notes: 'ความชื้นห้องเตรียมยาและตู้เย็นปกติ',
-      },
-      afternoon_22: {
-        humidity: hum22,
-        recorderName: nurse2,
-        status: hum22 >= 40 && hum22 <= 75 ? 'normal' : hum22 < 40 ? 'low' : 'high',
-        notes: 'ปกติ',
-      },
-      night_06: {
-        humidity: hum06,
-        recorderName: nurse3,
-        status: hum06 >= 40 && hum06 <= 75 ? 'normal' : hum06 < 40 ? 'low' : 'high',
-        notes: 'ปกติ',
-      },
-      updatedAt: new Date().toISOString(),
-    };
-    humMap[day] = humRecord;
-
-    // Async push to firestore with silent error handling
-    try {
-      await setDoc(doc(db, COLL_MEDICATIONS, docId), medRecord);
-      await setDoc(doc(db, COLL_EMERGENCY_CART, docId), cartRecord);
-      await setDoc(doc(db, COLL_EMERGENCY_BOX, docId), boxRecord);
-      await setDoc(doc(db, COLL_FRIDGE_TEMP, docId), tempRecord);
-      await setDoc(doc(db, COLL_HUMIDITY, docId), humRecord);
-    } catch (e) {
-      console.warn('Sample data doc write warning:', e);
-    }
-  }
-
-  // Save full maps to cache
-  setLocalCache(`meds_${yearCE}_${month}`, medsMap);
-  setLocalCache(`cart_${yearCE}_${month}`, cartMap);
-  setLocalCache(`box_${yearCE}_${month}`, boxMap);
-  setLocalCache(`fridge_${yearCE}_${month}`, fridgeMap);
-  setLocalCache(`humidity_${yearCE}_${month}`, humMap);
 }

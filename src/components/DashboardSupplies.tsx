@@ -8,6 +8,8 @@ import {
   ICU_SHIFTS,
   ShiftType,
   ICU_MEDICATION_CATALOG,
+  EMERGENCY_CART_CATALOG,
+  EMERGENCY_BOX_CATALOG,
   MedicationItemRecord,
 } from '../types/icu';
 import { getDaysInMonth, checkExpiryAlert } from '../services/icuService';
@@ -80,33 +82,64 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
         }
       }
 
-      // Cart checks across 3 shifts
+      // Cart checks across 3 shifts (45 items, expiry check in morning shift)
       (['morning', 'afternoon', 'night'] as ShiftType[]).forEach((sh) => {
         const cShift = cart?.shifts?.[sh];
         if (cShift?.isComplete) {
           cartCompletedShifts++;
-          if (cShift.alcohol70?.remainingCount !== null && cShift.alcohol70.remainingCount < 10) lowStockCount++;
-          if (cShift.adrenaline?.remainingCount !== null && cShift.adrenaline.remainingCount < 5) lowStockCount++;
-          if (cShift.cottonBall?.remainingCount !== null && cShift.cottonBall.remainingCount < 2) lowStockCount++;
-
-          if (cShift.cottonBall?.expiryDate) {
-            const exp = checkExpiryAlert(cShift.cottonBall.expiryDate);
-            if (exp.status === 'warning_3months' || exp.status === 'expired') {
-              expiringItemsCount++;
-            }
+          if (cShift.items) {
+            EMERGENCY_CART_CATALOG.forEach((def) => {
+              const item = cShift.items?.[def.id];
+              if (item && item.remainingCount !== null && item.remainingCount < def.targetCount) {
+                lowStockCount++;
+              }
+              if (sh === 'morning' && item?.expiryDate) {
+                const exp = checkExpiryAlert(item.expiryDate);
+                if (exp.status === 'warning_3months' || exp.status === 'expired') {
+                  expiringItemsCount++;
+                }
+              }
+            });
           }
         }
       });
 
-      // Box check (Night shift)
+      // Med morning expiry check
+      if (morningMed?.items) {
+        ICU_MEDICATION_CATALOG.forEach((def) => {
+          const item = morningMed.items?.[def.id];
+          if (item?.expiryDate) {
+            const exp = checkExpiryAlert(item.expiryDate);
+            if (exp.status === 'warning_3months' || exp.status === 'expired') {
+              expiringItemsCount++;
+            }
+          }
+        });
+      }
+
+      // Box check (Night shift stock + Morning shift expiry)
       if (box?.nightShift?.isComplete) {
         boxCompletedDays++;
-        if (box.nightShift.cottonBall?.expiryDate) {
-          const exp = checkExpiryAlert(box.nightShift.cottonBall.expiryDate);
-          if (exp.status === 'warning_3months' || exp.status === 'expired') {
-            expiringItemsCount++;
-          }
+        if (box.nightShift.items) {
+          EMERGENCY_BOX_CATALOG.forEach((def) => {
+            const item = box.nightShift?.items?.[def.id];
+            if (item && item.remainingCount !== null && item.remainingCount < def.targetCount) {
+              lowStockCount++;
+            }
+          });
         }
+      }
+      const boxExpiryItems = box?.morningShift?.items || box?.nightShift?.items;
+      if (boxExpiryItems) {
+        EMERGENCY_BOX_CATALOG.forEach((def) => {
+          const item = boxExpiryItems[def.id];
+          if (item?.expiryDate) {
+            const exp = checkExpiryAlert(item.expiryDate);
+            if (exp.status === 'warning_3months' || exp.status === 'expired') {
+              expiringItemsCount++;
+            }
+          }
+        });
       }
     }
 
@@ -130,7 +163,7 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
   const handleExportCSV = () => {
     const rows = [
       ['ICU-DATA สรุปยา 29 รายการ รถ Emergency และ Emergency Box ประจำเดือน', `${monthObj.name} พ.ศ. ${thaiYear}`],
-      ['วันที่', 'เวร', 'งาน', 'รายการ', 'เกณฑ์', 'คงเหลือ', 'หน่วย', 'สถานะ', 'ผู้บันทึก', 'หมายเหตุ'],
+      ['วันที่', 'เวร', 'งาน', 'รายการ', 'เกณฑ์', 'คงเหลือ', 'หน่วย', 'วันหมดอายุ', 'สถานะ', 'ผู้บันทึก', 'หมายเหตุ'],
     ];
 
     for (let d = 1; d <= daysInMonth; d++) {
@@ -153,6 +186,7 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
                 String(catMed.targetCount),
                 String(item.remainingCount ?? '-'),
                 catMed.unit,
+                item.expiryDate || '-',
                 item.status,
                 m.recorderName,
                 item.notes || '',
@@ -161,90 +195,75 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
           });
         }
         const c = cart?.shifts?.[sh];
-        if (c) {
-          rows.push([
-            `${d}/${selectedMonth}/${thaiYear}`,
-            shName,
-            'รถ Emergency',
-            '70% Alcohol',
-            '10',
-            String(c.alcohol70.remainingCount ?? '-'),
-            'แผ่น',
-            c.alcohol70.status,
-            c.recorderName,
-            c.alcohol70.notes || '',
-          ]);
-          rows.push([
-            `${d}/${selectedMonth}/${thaiYear}`,
-            shName,
-            'รถ Emergency',
-            'Adrenaline 1mg/ml',
-            '5',
-            String(c.adrenaline.remainingCount ?? '-'),
-            'amp',
-            c.adrenaline.status,
-            c.recorderName,
-            c.adrenaline.notes || '',
-          ]);
-          rows.push([
-            `${d}/${selectedMonth}/${thaiYear}`,
-            shName,
-            'รถ Emergency',
-            `สำลี 5 ก้อน (EXP: ${c.cottonBall.expiryDate || '-'})`,
-            '2',
-            String(c.cottonBall.remainingCount ?? '-'),
-            'ห่อ',
-            c.cottonBall.status,
-            c.recorderName,
-            c.cottonBall.notes || '',
-          ]);
+        if (c && c.items) {
+          EMERGENCY_CART_CATALOG.forEach((catCart) => {
+            const item = c.items?.[catCart.id];
+            if (item) {
+              rows.push([
+                `${d}/${selectedMonth}/${thaiYear}`,
+                shName,
+                `รถ Emergency (${catCart.shelfName})`,
+                catCart.name,
+                String(catCart.targetCount),
+                String(item.remainingCount ?? '-'),
+                catCart.unit,
+                sh === 'morning' ? item.expiryDate || '-' : '-',
+                item.status,
+                c.recorderName,
+                item.notes || '',
+              ]);
+            }
+          });
         }
       });
 
-      const b = box?.nightShift;
-      if (b) {
-        rows.push([
-          `${d}/${selectedMonth}/${thaiYear}`,
-          'เวรดึก',
-          'Emergency Box',
-          '70% Alcohol',
-          '10',
-          String(b.alcohol70.remainingCount ?? '-'),
-          'แผ่น',
-          b.alcohol70.status,
-          b.recorderName,
-          b.alcohol70.notes || '',
-        ]);
-        rows.push([
-          `${d}/${selectedMonth}/${thaiYear}`,
-          'เวรดึก',
-          'Emergency Box',
-          'Adrenaline 1mg/ml',
-          '5',
-          String(b.adrenaline.remainingCount ?? '-'),
-          'amp',
-          b.adrenaline.status,
-          b.recorderName,
-          b.adrenaline.notes || '',
-        ]);
-        rows.push([
-          `${d}/${selectedMonth}/${thaiYear}`,
-          'เวรดึก',
-          'Emergency Box',
-          `สำลี 5 ก้อน (EXP: ${b.cottonBall.expiryDate || '-'})`,
-          '2',
-          String(b.cottonBall.remainingCount ?? '-'),
-          'ห่อ',
-          b.cottonBall.status,
-          b.recorderName,
-          b.cottonBall.notes || '',
-        ]);
+      const bNight = box?.nightShift;
+      if (bNight && bNight.items) {
+        EMERGENCY_BOX_CATALOG.forEach((catBox) => {
+          const item = bNight.items?.[catBox.id];
+          const expItem = box?.morningShift?.items?.[catBox.id];
+          if (item) {
+            rows.push([
+              `${d}/${selectedMonth}/${thaiYear}`,
+              'เวรดึก (00.30-08.30)',
+              'Emergency Box (26 รายการ)',
+              catBox.name,
+              String(catBox.targetCount),
+              String(item.remainingCount ?? '-'),
+              catBox.unit,
+              expItem?.expiryDate || item.expiryDate || '-',
+              item.status,
+              bNight.recorderName,
+              item.notes || '',
+            ]);
+          }
+        });
+      }
+      if (box?.morningShift?.isComplete && !bNight?.items && box.morningShift.items) {
+        EMERGENCY_BOX_CATALOG.forEach((catBox) => {
+          const expItem = box.morningShift?.items?.[catBox.id];
+          if (expItem) {
+            rows.push([
+              `${d}/${selectedMonth}/${thaiYear}`,
+              'เวรเช้า (08.30-16.30)',
+              'Emergency Box (ตรวจวันหมดอายุ)',
+              catBox.name,
+              String(catBox.targetCount),
+              String(expItem.remainingCount ?? '-'),
+              catBox.unit,
+              expItem.expiryDate || '-',
+              expItem.status,
+              box.morningShift?.recorderName || '',
+              expItem.notes || '',
+            ]);
+          }
+        });
       }
     }
 
     const csvContent =
       'data:text/csv;charset=utf-8,\uFEFF' +
-      rows.map((e) => e.map((val) => `"${val}"`).join(',')).join('\n');
+      rows.map((e) => e.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(',')).join('\n');
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
@@ -327,7 +346,7 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
           >
             {metrics.expiringItemsCount} <span className="text-xs font-normal text-slate-500">รายการ</span>
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">สำลี 5 ก้อน ในรถ/กล่องฉุกเฉิน</div>
+          <div className="text-[11px] text-slate-500 mt-0.5">ยา 29 รายการ, รถและกล่อง (เวรเช้า)</div>
         </div>
       </div>
 
@@ -418,7 +437,7 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
                   const med = medRecords[d];
                   const cart = cartRecords[d];
                   const box = boxRecords[d];
-                  const nurses = [
+                    const nurses = [
                     med?.shifts?.morning?.recorderName,
                     med?.shifts?.afternoon?.recorderName,
                     med?.shifts?.night?.recorderName,
@@ -426,6 +445,7 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
                     cart?.shifts?.afternoon?.recorderName,
                     cart?.shifts?.night?.recorderName,
                     box?.nightShift?.recorderName,
+                    box?.morningShift?.recorderName,
                   ]
                     .filter(Boolean)
                     .join(' ');
@@ -445,11 +465,10 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
                   const cartNight = cart?.shifts?.night;
 
                   const boxNight = box?.nightShift;
+                  const boxMorning = box?.morningShift;
 
                   const allComplete =
                     medMorning?.isComplete &&
-                    medAfternoon?.isComplete &&
-                    medNight?.isComplete &&
                     cartMorning?.isComplete &&
                     cartAfternoon?.isComplete &&
                     cartNight?.isComplete &&
@@ -457,29 +476,90 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
 
                   const partialComplete =
                     medMorning?.isComplete ||
-                    medAfternoon?.isComplete ||
-                    medNight?.isComplete ||
                     cartMorning?.isComplete ||
                     cartAfternoon?.isComplete ||
                     cartNight?.isComplete ||
-                    boxNight?.isComplete;
+                    boxNight?.isComplete ||
+                    boxMorning?.isComplete;
 
-                  // Summary counts of items
                   const getMedCountText = (mShift: any) => {
                     if (!mShift) return null;
                     if (mShift.items) {
                       const total = ICU_MEDICATION_CATALOG.length;
                       let complete = 0;
+                      let hasExpAlert = false;
                       ICU_MEDICATION_CATALOG.forEach((item) => {
                         const rec = mShift.items[item.id];
                         if (rec && rec.remainingCount !== null && rec.remainingCount >= item.targetCount) {
                           complete++;
                         }
+                        if (rec?.expiryDate) {
+                          const exp = checkExpiryAlert(rec.expiryDate);
+                          if (exp.status === 'warning_3months' || exp.status === 'expired') {
+                            hasExpAlert = true;
+                          }
+                        }
                       });
-                      return `💊 ยา 29 รายการ: ครบ ${complete}/${total}`;
+                      return { text: `💊 ยา 29 รายการ: ครบ ${complete}/${total}`, hasExpAlert };
                     }
-                    return '💊 ยา: ตรวจแล้ว';
+                    return { text: '💊 ยา: ตรวจแล้ว', hasExpAlert: false };
                   };
+
+                  const getCartSummary = (cShift: any, checkExpiry: boolean) => {
+                    if (!cShift) return null;
+                    const total = EMERGENCY_CART_CATALOG.length;
+                    let complete = 0;
+                    let hasExpAlert = false;
+                    if (cShift.items) {
+                      EMERGENCY_CART_CATALOG.forEach((item) => {
+                        const rec = cShift.items?.[item.id];
+                        if (rec && rec.remainingCount !== null && rec.remainingCount >= item.targetCount) {
+                          complete++;
+                        }
+                        if (checkExpiry && rec?.expiryDate) {
+                          const exp = checkExpiryAlert(rec.expiryDate);
+                          if (exp.status === 'warning_3months' || exp.status === 'expired') {
+                            hasExpAlert = true;
+                          }
+                        }
+                      });
+                    }
+                    return { complete, total, hasExpAlert };
+                  };
+
+                  const getBoxSummary = (bShift: any) => {
+                    if (!bShift) return null;
+                    const total = EMERGENCY_BOX_CATALOG.length;
+                    let complete = 0;
+                    if (bShift.items) {
+                      EMERGENCY_BOX_CATALOG.forEach((item) => {
+                        const rec = bShift.items?.[item.id];
+                        if (rec && rec.remainingCount !== null && rec.remainingCount >= item.targetCount) {
+                          complete++;
+                        }
+                      });
+                    }
+                    return { complete, total };
+                  };
+
+                  const medMorningSummary = getMedCountText(medMorning);
+                  const cartMorningSummary = getCartSummary(cartMorning, true);
+                  const cartAfternoonSummary = getCartSummary(cartAfternoon, false);
+                  const cartNightSummary = getCartSummary(cartNight, false);
+                  const boxNightSummary = getBoxSummary(boxNight);
+
+                  let boxMorningExpAlert = false;
+                  if (boxMorning?.items) {
+                    EMERGENCY_BOX_CATALOG.forEach((item) => {
+                      const rec = boxMorning.items?.[item.id];
+                      if (rec?.expiryDate) {
+                        const exp = checkExpiryAlert(rec.expiryDate);
+                        if (exp.status === 'warning_3months' || exp.status === 'expired') {
+                          boxMorningExpAlert = true;
+                        }
+                      }
+                    });
+                  }
 
                   return (
                     <tr key={d} className="hover:bg-slate-50/80 transition-colors">
@@ -494,22 +574,26 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
                       </td>
 
                       {/* Morning Shift */}
-                      <td className="py-2.5 px-3 border-l border-slate-100 align-top">
-                        {(activeFilter === 'all' || activeFilter === 'med') && medMorning && (
-                          <div className="bg-blue-50/60 p-2 rounded-lg border border-blue-200/60 mb-1.5">
-                            <div className="flex items-center justify-between font-semibold text-blue-900 text-[11px]">
-                              <span>{getMedCountText(medMorning)}</span>
-                              <span className="text-emerald-700">ครบ</span>
+                      <td className="py-2.5 px-3 border-l border-slate-100 align-top space-y-1.5">
+                        {(activeFilter === 'all' || activeFilter === 'med') && medMorning && medMorningSummary && (
+                          <div className="bg-blue-50/60 p-2 rounded-lg border border-blue-200/60">
+                            <div className="flex items-center justify-between font-semibold text-blue-900 text-[11px] gap-1">
+                              <span>{medMorningSummary.text}</span>
+                              {medMorningSummary.hasExpAlert && (
+                                <span className="text-[9px] bg-amber-200 text-amber-900 font-bold px-1 rounded">
+                                  เตือน EXP
+                                </span>
+                              )}
                             </div>
                             <div className="text-[10px] text-slate-500">ผู้ตรวจ: {medMorning.recorderName}</div>
                           </div>
                         )}
 
-                        {(activeFilter === 'all' || activeFilter === 'cart') && cartMorning && (
+                        {(activeFilter === 'all' || activeFilter === 'cart') && cartMorning && cartMorningSummary && (
                           <div className="bg-rose-50/60 p-2 rounded-lg border border-rose-200/60">
-                            <div className="flex items-center justify-between font-semibold text-rose-900 text-[11px]">
-                              <span>🚑 Cart: Alc 10 | Adr 5 | สำลี 2</span>
-                              {cartMorning.cottonBall.expiryAlert === 'warning_3months' && (
+                            <div className="flex items-center justify-between font-semibold text-rose-900 text-[11px] gap-1">
+                              <span>🚑 Cart: ครบ {cartMorningSummary.complete}/{cartMorningSummary.total}</span>
+                              {cartMorningSummary.hasExpAlert && (
                                 <span className="text-[9px] bg-amber-200 text-amber-900 font-bold px-1 rounded">
                                   เตือน EXP
                                 </span>
@@ -519,7 +603,23 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
                           </div>
                         )}
 
-                        {!medMorning && !cartMorning && (
+                        {(activeFilter === 'all' || activeFilter === 'box') && boxMorning && (
+                          <div className="bg-amber-50/70 p-2 rounded-lg border border-amber-200/70">
+                            <div className="flex items-center justify-between font-semibold text-amber-900 text-[11px] gap-1">
+                              <span>🧰 Box (เช็ค EXP เช้า)</span>
+                              {boxMorningExpAlert ? (
+                                <span className="text-[9px] bg-amber-200 text-amber-900 font-bold px-1 rounded">
+                                  เตือน EXP
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-emerald-700 font-bold">ปกติ</span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-slate-500">ผู้ตรวจ: {boxMorning.recorderName}</div>
+                          </div>
+                        )}
+
+                        {!medMorning && !cartMorning && !boxMorning && (
                           <span className="text-slate-300 italic text-[11px]">- รอดำเนินการ -</span>
                         )}
                       </td>
@@ -529,17 +629,16 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
                         {(activeFilter === 'all' || activeFilter === 'med') && medAfternoon && (
                           <div className="bg-blue-50/60 p-2 rounded-lg border border-blue-200/60 mb-1.5">
                             <div className="flex items-center justify-between font-semibold text-blue-900 text-[11px]">
-                              <span>{getMedCountText(medAfternoon)}</span>
-                              <span className="text-emerald-700">ครบ</span>
+                              <span>{getMedCountText(medAfternoon)?.text}</span>
                             </div>
                             <div className="text-[10px] text-slate-500">ผู้ตรวจ: {medAfternoon.recorderName}</div>
                           </div>
                         )}
 
-                        {(activeFilter === 'all' || activeFilter === 'cart') && cartAfternoon && (
+                        {(activeFilter === 'all' || activeFilter === 'cart') && cartAfternoon && cartAfternoonSummary && (
                           <div className="bg-rose-50/60 p-2 rounded-lg border border-rose-200/60">
                             <div className="flex items-center justify-between font-semibold text-rose-900 text-[11px]">
-                              <span>🚑 Cart: Alc 10 | Adr 5 | สำลี 2</span>
+                              <span>🚑 Cart: ครบ {cartAfternoonSummary.complete}/{cartAfternoonSummary.total}</span>
                             </div>
                             <div className="text-[10px] text-slate-500">ผู้ตรวจ: {cartAfternoon.recorderName}</div>
                           </div>
@@ -555,17 +654,16 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
                         {(activeFilter === 'all' || activeFilter === 'med') && medNight && (
                           <div className="bg-blue-50/60 p-2 rounded-lg border border-blue-200/60 mb-1.5">
                             <div className="flex items-center justify-between font-semibold text-blue-900 text-[11px]">
-                              <span>{getMedCountText(medNight)}</span>
-                              <span className="text-emerald-700">ครบ</span>
+                              <span>{getMedCountText(medNight)?.text}</span>
                             </div>
                             <div className="text-[10px] text-slate-500">ผู้ตรวจ: {medNight.recorderName}</div>
                           </div>
                         )}
 
-                        {(activeFilter === 'all' || activeFilter === 'cart') && cartNight && (
+                        {(activeFilter === 'all' || activeFilter === 'cart') && cartNight && cartNightSummary && (
                           <div className="bg-rose-50/60 p-2 rounded-lg border border-rose-200/60">
                             <div className="flex items-center justify-between font-semibold text-rose-900 text-[11px]">
-                              <span>🚑 Cart: Alc 10 | Adr 5 | สำลี 2</span>
+                              <span>🚑 Cart: ครบ {cartNightSummary.complete}/{cartNightSummary.total}</span>
                             </div>
                             <div className="text-[10px] text-slate-500">ผู้ตรวจ: {cartNight.recorderName}</div>
                           </div>
@@ -578,16 +676,13 @@ export const DashboardSupplies: React.FC<DashboardSuppliesProps> = ({
 
                       {/* Emergency Box (Night Shift) */}
                       <td className="py-2.5 px-3 border-l border-slate-100 align-top">
-                        {(activeFilter === 'all' || activeFilter === 'box') && boxNight ? (
+                        {(activeFilter === 'all' || activeFilter === 'box') && boxNight && boxNightSummary ? (
                           <div className="bg-indigo-50/70 p-2 rounded-lg border border-indigo-200/70">
                             <div className="flex items-center justify-between font-semibold text-indigo-900 text-[11px]">
-                              <span>🧰 Alc 10 | Adr 5 | สำลี 2</span>
+                              <span>🧰 Box: ครบ {boxNightSummary.complete}/{boxNightSummary.total}</span>
                               <span className="text-emerald-700 font-bold">ตรวจแล้ว</span>
                             </div>
                             <div className="text-[10px] text-slate-500">ผู้ตรวจ: {boxNight.recorderName}</div>
-                            {boxNight.cottonBall.expiryDate && (
-                              <div className="text-[9px] text-amber-800">EXP: {boxNight.cottonBall.expiryDate}</div>
-                            )}
                           </div>
                         ) : (
                           <span className="text-slate-300 italic text-[11px]">- รอดำเนินการ -</span>
